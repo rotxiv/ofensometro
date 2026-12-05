@@ -5,10 +5,9 @@ Describe qué hace el sistema, cómo está construido, por qué se tomó cada de
 ejecutarlo desde cero.
 
 > **Cómo usar este documento.** Los ejemplos de preprocesamiento (secciones 4.1 a 4.7) son la
-> salida real del código del proyecto. Los **resultados numéricos** del entrenamiento dependen de los
-> datos con que se entrene, así que en la sección 6 aparecen marcados como `[completar]`: se llenan
-> con los valores de `artifacts/metrics.json` o de la pantalla **Modelo** de la aplicación, una vez
-> entrenado con OffendES.
+> salida real del código del proyecto. La sección 6 muestra los resultados del último entrenamiento
+> guardado en `artifacts/metrics.json`; pueden cambiar al volver a entrenar con otros datos o
+> parámetros.
 
 ## Contenido
 
@@ -121,7 +120,7 @@ frontend. El backend (este documento) cubre las cuatro primeras.
 | `src/nlp/lexicon.py` | Datos del dominio: abreviaturas, emojis, sustituciones de ofuscación |
 | `src/nlp/normalizer.py` | Limpieza del texto y detección de señales (gritos, ofuscación, emojis, risas) |
 | `src/nlp/preprocessing.py` | `TextPreprocessor`: stop words, raíz/lema; es el primer paso del pipeline guardado |
-| `src/models/experiments.py` | Modelos, **búsqueda en dos etapas** y construcción del pipeline de producción |
+| `src/models/experiments.py` | Modelos, evaluación exhaustiva de combinaciones y construcción del pipeline de producción |
 | `src/models/evaluate.py` | Métricas (4 clases y binaria), errores, exactitud por fenómeno |
 | `src/models/explain.py` | Términos que más pesaron en **una** predicción |
 | `src/models/report.py` | Arma el informe del entrenamiento (`metrics.json`) |
@@ -173,7 +172,8 @@ Puntos clave:
 2. **Cargar en PostgreSQL**, si hay base (solo si está vacía, si cambió el origen o con `--reload-data`).
 3. **Limpiar** (vacíos, etiquetas desconocidas, duplicados) y calcular el análisis exploratorio.
 4. **Dividir** en entrenamiento y prueba (estratificado, semilla 42). La prueba se aparta.
-5. **Búsqueda en dos etapas** con validación cruzada, solo sobre el entrenamiento.
+5. **Evaluar todas las combinaciones** de preprocesamiento e hiperparámetros con validación cruzada,
+   solo sobre el entrenamiento.
 6. **Entrenar** el mejor de cada modelo con todo el entrenamiento y **probarlo** una sola vez.
 7. **Elegir el modelo de producción** por su F1 macro de validación cruzada.
 8. **Analizar errores** del modelo elegido y **guardar** los artefactos.
@@ -638,7 +638,7 @@ resultado de un experimento):
 | Regresión lineal | Es para predecir un valor numérico, no una clase |
 | K-means | Es agrupamiento sin etiquetas; aquí hay etiquetas |
 
-### 5.4 Búsqueda en dos etapas con validación cruzada
+### 5.4 Evaluación exhaustiva con validación cruzada
 
 El espacio de decisiones (`params.yaml → experiments`) es:
 
@@ -651,30 +651,35 @@ El espacio de decisiones (`params.yaml → experiments`) es:
 | Hiperparámetros NB | `alpha` ∈ {0,1; 0,5; 1,0}, `norm` ∈ {falso, verdadero} |
 | Hiperparámetros regresión logística | `C` ∈ {0,5; 1; 2; 5}, `class_weight` ∈ {ninguno, balanced} |
 
-Probar todas las combinaciones (112 evaluaciones) es caro. Se usa una **búsqueda voraz en dos etapas**:
+Se evalúan **todas las combinaciones** del espacio configurado: cada una de las 8 variantes de
+preprocesamiento (normalizador, lista de stop words y n-gramas) se combina con cada configuración
+de ambos modelos. Esto da **112 configuraciones**, más la línea base; cada configuración se mide
+con validación cruzada.
 
 ```mermaid
 flowchart TD
-    A["Etapa 1: cribado<br/>16 combinaciones de preprocesamiento × modelo<br/>con hiperparámetros por defecto"] --> B["Para cada modelo: elegir su<br/>mejor preprocesamiento"]
-    B --> C["Etapa 2: ajuste<br/>14 combinaciones de hiperparámetros,<br/>solo sobre ese preprocesamiento"]
+    A["8 variantes de preprocesamiento"] --> B["Todas las configuraciones<br/>de ComplementNB y regresión logística"]
+    B --> C["112 configuraciones<br/>evaluadas con validación cruzada"]
     C --> D["Mejor configuración de cada modelo"]
 ```
 
-- **Etapa 1 (cribado).** Cada variante de preprocesamiento se mide con cada modelo y sus
-  hiperparámetros **por defecto**. Como todos juegan en igualdad de condiciones, la comparación
-  *raíz vs. lema*, *lista completa vs. ajustada* y *unigramas vs. bigramas* es limpia. De aquí sale
-  `factor_effects` de `metrics.json`.
-- **Etapa 2 (ajuste).** Cada modelo se afina **solo** sobre su mejor preprocesamiento.
-- En total son **30 validaciones cruzadas** (16 + 14), más la de la línea base, en lugar de 112.
+- La configuración con hiperparámetros por defecto también se evalúa para cada variante; no se
+  vuelve a contar al recorrer la cuadrícula de hiperparámetros. En `experiments.csv`, `cribado`
+  identifica esas configuraciones por defecto y `ajuste` las restantes: son etiquetas de las filas,
+  no dos etapas que limiten qué combinaciones se prueban.
+- `factor_effects` usa solo las filas `cribado` y reporta el mejor F1 macro para cada valor de cada
+  decisión; así compara las variantes con los mismos hiperparámetros por defecto.
+- Las variantes de preprocesamiento se calculan una sola vez y se reutilizan. Antes de llamar a
+  `cross_validate`, los textos preparados se convierten a un arreglo NumPy de tipo `object`.
+- El vectorizador TF-IDF se ajusta **dentro** de cada pliegue.
 
 **Validación cruzada:** estratificada de **5 pliegues** (`StratifiedKFold`, mezclado, semilla 42)
 **solo sobre el conjunto de entrenamiento**. Se entrena con 4/5, se evalúa con el 1/5 restante y se
 rota. El preprocesamiento se calcula una vez (no aprende nada), mientras que el vocabulario TF-IDF
 se aprende **dentro** de cada pliegue.
 
-**Limitación honesta:** al ser voraz, no explora la *interacción* entre preprocesamiento e
-hiperparámetros (el mejor preprocesamiento con los valores por defecto podría no serlo con otros
-hiperparámetros). A cambio, hace una fracción de las evaluaciones.
+**Límite de la búsqueda:** es exhaustiva dentro de las opciones declaradas en `params.yaml`; no
+prueba valores fuera de ese espacio configurado.
 
 ### 5.5 La métrica: F1 macro
 
@@ -754,30 +759,33 @@ ofensiva, ROC AUC, matriz 2×2).
 
 ### 6.2 Resultados
 
-> **Completar con los valores reales** (`artifacts/metrics.json` o pantalla **Modelo**).
+> Instantánea del artefacto `20261110-153830`, entrenado con OffendES y 30.399 comentarios limpios.
+> Los valores están redondeados como en `artifacts/metrics.json`; un nuevo entrenamiento puede
+> producir resultados distintos.
 >
 > **Comparación de modelos**
 >
 > | Modelo | F1 macro (validación cruzada) | F1 macro (prueba) | Exactitud (prueba) | F1 clase ofensiva |
-> |---|---|---|---|---|
-> | Línea base | `[completar]` | `[completar]` | `[completar]` | `[completar]` |
-> | Naive Bayes complementario | `[completar]` | `[completar]` | `[completar]` | `[completar]` |
-> | Regresión logística | `[completar]` | `[completar]` | `[completar]` | `[completar]` |
+> |---|---:|---:|---:|---:|
+> | Línea base | 0,2150 | 0,2150 | 0,7541 | 0,0000 |
+> | Naive Bayes complementario | 0,5625 | 0,5741 | 0,8344 | 0,6443 |
+> | Regresión logística | 0,6344 | 0,6546 | 0,8546 | 0,6702 |
 >
-> **Modelo en producción:** `[completar]`. **Configuración:** `[completar]` (normalizador, stop words,
-> n-gramas, hiperparámetros). **Justificación de la elección:** `[completar]`.
+> **Modelo en producción:** Regresión logística. **Configuración:** stemming, stop words ajustadas,
+> unigramas y bigramas (`ngram_range = [1, 2]`), `C = 1,0`, `class_weight = balanced`.
+> **Justificación de la elección:** obtuvo el F1 macro de validación cruzada más alto (0,6344).
 >
 > **Métricas por clase (modelo en producción)**
 >
 > | Clase | Precisión | Recall | F1 | Comentarios de prueba |
-> |---|---|---|---|---|
-> | NO | `[completar]` | `[completar]` | `[completar]` | `[completar]` |
-> | NOE | `[completar]` | `[completar]` | `[completar]` | `[completar]` |
-> | OFP | `[completar]` | `[completar]` | `[completar]` | `[completar]` |
-> | OFG | `[completar]` | `[completar]` | `[completar]` | `[completar]` |
+> |---|---:|---:|---:|---:|
+> | NO | 0,9453 | 0,9043 | 0,9243 | 4.585 |
+> | NOE | 0,6888 | 0,7448 | 0,7157 | 529 |
+> | OFP | 0,6359 | 0,7037 | 0,6681 | 881 |
+> | OFG | 0,2449 | 0,4235 | 0,3103 | 85 |
 >
-> **Efecto de cada decisión** (`factor_effects`): raíz vs. lema `[completar]`; lista completa vs.
-> ajustada `[completar]`; unigramas vs. bigramas `[completar]`.
+> **Mejor F1 macro por valor de cada decisión** (`factor_effects`): raíz 0,5711 vs. lema 0,5511; lista
+> ajustada 0,5711 vs. completa 0,5521; unigramas 0,5711 vs. unigramas y bigramas 0,5595.
 
 ### 6.3 Cómo leer la matriz de confusión
 
@@ -972,7 +980,7 @@ pytest -q          # 65 pruebas
 |---|---|---|
 | `tests/test_nlp.py` | 15 | Cada paso de la normalización (ofuscación, gritos, risas, emojis, alargamientos), stop words ajustadas, etapas visibles, raíz vs. lema, entradas vacías |
 | `tests/test_data.py` | 14 | Generador reproducible, limpieza (vacíos, duplicados, conflictos), división estratificada y reproducible, división oficial, ingesta de OffendES (columnas, separadores, etiquetas) |
-| `tests/test_training.py` | 9 | Se escriben todos los artefactos, los modelos superan la línea base, matrices de confusión coherentes, vista binaria coherente, orden de las clases, búsqueda en dos etapas |
+| `tests/test_training.py` | 9 | Artefactos del entrenamiento, comparación con la línea base, matrices de confusión, vista binaria y orden de clases |
 | `tests/test_api.py` | 27 | Todos los endpoints, la explicación con las palabras del usuario, la validación (casos válidos e inválidos), archivos del lote, CORS |
 
 Las pruebas **no tocan** `artifacts/` ni la base de datos: entrenan un modelo diminuto en una
@@ -1043,7 +1051,7 @@ Sin `DATABASE_URL` todo funciona igual, salvo el historial.
 | **Revertir la ofuscación** (`1di0ta`) | Dejarla como ruido | Es la forma más común de evadir un filtro |
 | **ComplementNB** + regresión logística | Solo uno, o modelos de árboles | Adecuados al texto disperso, interpretables, con probabilidades y estables con clases pequeñas |
 | **F1 macro** | Exactitud | La exactitud engaña con 79 % de `NO` |
-| **Búsqueda en dos etapas** | Todas las combinaciones | 30 evaluaciones en lugar de 112; la comparación del preprocesamiento queda limpia |
+| **Evaluación exhaustiva de combinaciones** | Búsqueda voraz que ajusta cada modelo solo sobre su mejor preprocesamiento | Explora las 112 configuraciones posibles de preprocesamiento e hiperparámetros |
 | Elegir con **validación cruzada** | Elegir con la prueba | La prueba debe seguir siendo independiente |
 | **Preprocesamiento dentro del pipeline** serializado | Reimplementarlo en la API | Garantiza el mismo comportamiento en entrenamiento y producción |
 | **PostgreSQL opcional** | Obligatoria | El sistema funciona sin ella; el historial es un valor agregado |
@@ -1059,7 +1067,8 @@ Sin `DATABASE_URL` todo funciona igual, salvo el historial.
 - **El lematizador es de dominio general** y rinde peor con texto de redes sociales.
 - **`OFG` es una clase muy pequeña**, así que sus métricas tienen mucha varianza.
 - **La explicación es aproximada** (sección 5.8) y refleja al modelo, no la realidad.
-- **Búsqueda voraz**: no explora interacciones entre preprocesamiento e hiperparámetros.
+- **Costo de búsqueda**: evaluar 112 configuraciones con validación cruzada requiere más tiempo que
+  una búsqueda reducida.
 - **Ruido de anotación**: textos iguales con etiquetas distintas, y una anotación subjetiva de
   qué es ofensivo, ponen un techo a lo que cualquier modelo puede lograr.
 - **Un detector automático no debe ser la única instancia de moderación**: produce falsos positivos
