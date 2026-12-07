@@ -134,6 +134,18 @@ ofensometro/
 └── requirements.txt              # versiones exactas
 ```
 
+## Agente de moderación
+
+Un asistente en lenguaje natural que usa el Ofensómetro como herramienta (patrones **Router y
+especialistas** y **Human in the loop**). Necesita un modelo de lenguaje: Cloudflare Workers AI o
+Gemini. Configuración, uso y diseño en [agent/README.md](agent/README.md).
+
+## Documentación
+
+- [Agente](agent/README.md): caso de uso, patrones, política de riesgo, configuración y casos reproducibles.
+- [API](docs/api.md): endpoints, ejemplos con `curl`, errores y cómo se conecta la web.
+- [Datos](data/README.md): OffendES, cómo descargarlo, licencia y diccionario.
+
 ## Atribución
 
 La arquitectura en capas (datos, NLP, modelos, API, base de datos, frontend en React y Docker) 
