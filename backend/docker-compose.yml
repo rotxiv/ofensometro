@@ -16,6 +16,14 @@ x-app-env: &app-env
   # Cambia 'password' por tu contraseña segura para PostgreSQL.
   DATABASE_URL: postgresql+psycopg://postgres:password@db:5432/ofensometro
   CORS_ORIGINS: ${CORS_ORIGINS:-*}
+  # Agente de moderación: proveedores de modelo de lenguaje (se leen del .env; ver .env.example)
+  LLM_PROVIDER: ${LLM_PROVIDER:-cloudflare,gemini}
+  CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
+  CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+  CLOUDFLARE_MODEL: ${CLOUDFLARE_MODEL:-@cf/openai/gpt-oss-20b}
+  CLOUDFLARE_REASONING_EFFORT: ${CLOUDFLARE_REASONING_EFFORT:-low}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
 
 # Código y datos montados: se edita params.yaml o src/ y se reentrena sin reconstruir la imagen.
 # Solo hay que reconstruir cuando cambia requirements.txt.
@@ -25,6 +33,7 @@ x-app-mounts: &app-mounts
   - ./params.yaml:/app/params.yaml:ro
   - ./src:/app/src:ro
   - ./api:/app/api:ro
+  - ./agent:/app/agent:ro
 
 services:
   db:

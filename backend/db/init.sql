@@ -45,3 +45,38 @@ CREATE TABLE IF NOT EXISTS predicciones (
 );
 
 CREATE INDEX IF NOT EXISTS predicciones_fecha_idx ON predicciones (fecha DESC);
+
+-- Agente de moderación -----------------------------------------------------------------------
+-- Una fila por solicitud al agente: ruta elegida, herramientas ejecutadas, resultados y errores.
+CREATE TABLE IF NOT EXISTS agente_trazas (
+    id          TEXT PRIMARY KEY,
+    fecha       TIMESTAMPTZ NOT NULL,
+    mensaje     TEXT NOT NULL,
+    ruta        TEXT,
+    estado      TEXT NOT NULL,
+    proveedor   TEXT,
+    modelo_llm  TEXT,
+    duracion_ms INTEGER,
+    pasos       JSONB NOT NULL,
+    respuesta   TEXT
+);
+
+CREATE INDEX IF NOT EXISTS agente_trazas_fecha_idx ON agente_trazas (fecha DESC);
+
+-- Cola de moderación (simulada): acciones propuestas por el agente y su estado.
+CREATE TABLE IF NOT EXISTS acciones_moderacion (
+    id          TEXT PRIMARY KEY,
+    fecha       TIMESTAMPTZ NOT NULL,
+    traza_id    TEXT NOT NULL,
+    comentario  TEXT NOT NULL,
+    accion      TEXT NOT NULL CHECK (accion IN ('marcar_revision', 'advertir_autor', 'ocultar')),
+    motivo      TEXT NOT NULL,
+    estado      TEXT NOT NULL CHECK (estado IN ('pendiente_aprobacion', 'ejecutada', 'rechazada')),
+    aprobacion  TEXT CHECK (aprobacion IN ('automatica', 'humana')),
+    editada     BOOLEAN NOT NULL DEFAULT FALSE,
+    evidencia   JSONB NOT NULL,
+    decidido_en TIMESTAMPTZ,
+    nota        TEXT
+);
+
+CREATE INDEX IF NOT EXISTS acciones_moderacion_estado_idx ON acciones_moderacion (estado, fecha DESC);

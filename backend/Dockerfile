@@ -21,6 +21,7 @@ COPY --from=builder /opt/venv /opt/venv
 COPY params.yaml ./
 COPY src ./src
 COPY api ./api
+COPY agent ./agent
 COPY data ./data
 EXPOSE 8000
 CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
