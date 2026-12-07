@@ -25,3 +25,31 @@ export function hyperparameters(object) {
   if (entries.length === 0) return "valores por defecto";
   return entries.map(([k, v]) => `${k} = ${v === null ? "ninguno" : v}`).join(", ");
 }
+
+export const ROUTES = {
+  clasificar: "Clasificar un comentario",
+  revisar_lote: "Revisar varios comentarios",
+  moderar: "Moderar un comentario",
+  consultar_modelo: "Consultar el detector",
+  aclarar: "Pedir información",
+  fuera_de_alcance: "Fuera de alcance",
+};
+export const ACTIONS = {
+  marcar_revision: "Marcar para revisión",
+  advertir_autor: "Advertir al autor",
+  ocultar: "Ocultar el comentario",
+};
+export const ACTION_STATES = {
+  pendiente_aprobacion: "Pendiente de aprobación",
+  ejecutada: "Ejecutada",
+  rechazada: "Rechazada",
+};
+export const REPLY_STATES = {
+  completada: ["Listo", "clean"],
+  pendiente_aprobacion: ["Espera tu aprobación", "wait"],
+  requiere_informacion: ["Necesito más información", "info"],
+  fuera_de_alcance: ["Fuera de alcance", "info"],
+  error_herramienta: ["No se pudo completar", "risk"],
+  error_modelo_lenguaje: ["No se pudo completar", "risk"],
+};
+export const APPROVALS = { automatica: "automáticamente", humana: "por una persona" };

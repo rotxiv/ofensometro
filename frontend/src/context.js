@@ -5,7 +5,8 @@ import { createContext, useContext } from "react";
 export const AppContext = createContext({ labels: [] });
 
 export function useApp() {
-  const { labels } = useContext(AppContext);
+  const context = useContext(AppContext);
+  const { labels } = context;
   const byCode = Object.fromEntries(labels.map((l) => [l.codigo, l]));
-  return { labels, byCode };
+  return { ...context, byCode };
 }

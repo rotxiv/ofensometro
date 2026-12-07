@@ -207,3 +207,21 @@ describe("Historial", () => {
     expect(screen.getByText("Todavía no hay entrenamientos registrados.")).toBeInTheDocument();
   });
 });
+
+describe("Asistente", () => {
+  it("abre desde el menú y muestra la conversación", async () => {
+    routes["GET /api/agent/estado"] = () => json({
+      listo: false,
+      herramientas: [{ nombre: "detectar", descripcion: "Detecta contenido ofensivo" }],
+      politica: { marcar_revision: { requiere_aprobacion: true } },
+      limites: { llamadas_a_herramientas: 4, comentarios_por_mensaje: 5 },
+    });
+    const user = userEvent.setup();
+    await open("analizar");
+    await user.click(screen.getByRole("link", { name: "Asistente" }));
+
+    expect(await screen.findByRole("heading", { name: "Asistente de moderación" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Mensaje para el asistente" })).toBeInTheDocument();
+    expect(screen.getByRole("log", { name: "Conversación" })).toBeInTheDocument();
+  });
+});
