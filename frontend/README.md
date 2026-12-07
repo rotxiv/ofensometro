@@ -8,6 +8,8 @@ la API del backend únicamente por HTTP, a través de la ruta `/api`.
 |---|---|---|
 | Analizar | Clasifica un comentario y marca las palabras que pesaron | `POST /api/predict` |
 | Archivo | Clasifica un `.txt` o `.csv` y descarga los resultados | `POST /api/predict/batch` |
+| Asistente | Conversación con el agente de moderación (clasifica, revisa lotes, propone acciones) | `POST /api/agent/mensajes`, `GET /api/agent/estado` |
+| Moderación | Cola de acciones pendientes de aprobación, acciones resueltas y registro del agente | `GET /api/agent/acciones`, `POST /api/agent/acciones/{id}/decision`, `GET /api/agent/trazas` |
 | Modelo | Comparación de modelos, matrices de confusión, errores | `GET /api/metrics` |
 | Datos | Clases, limpieza, longitudes, palabras frecuentes | `GET /api/metrics` |
 | Historial | Predicciones y entrenamientos guardados | `GET /api/history`, `GET /api/trainings` |
