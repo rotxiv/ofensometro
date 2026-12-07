@@ -54,3 +54,7 @@ dist/
 
 # Configuración local
 .env
+
+# Registro de ejecución del agente (contiene los mensajes de quienes lo usan)
+backend/artifacts/agente_trazas.jsonl
+backend/artifacts/agente_casos.jsonl
