@@ -51,5 +51,7 @@ def install_error_handlers(app: FastAPI) -> None:
         for issue in exc.errors():
             text = (_PYDANTIC_MESSAGES.get(issue["type"], issue["msg"]) or "Entrada inválida").removeprefix("Value error, ")
             where = ".".join(str(part) for part in issue["loc"] if part != "body") or "cuerpo"
+            if issue["type"] == "extra_forbidden":
+                text = f"Campo no permitido: '{where}'."
             details.append({"campo": where, "mensaje": text})
         return JSONResponse(status_code=422, content=_body(details[0]["mensaje"], details))

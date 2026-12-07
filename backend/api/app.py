@@ -7,6 +7,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from agent.routes import router as agent_router
+
 from api.deps import get_service
 from api.errors import install_error_handlers
 from api.routes import insights, predict, status
@@ -36,6 +38,6 @@ def create_app() -> FastAPI:
     app.add_middleware(CORSMiddleware, allow_origins=allowed_origins(),
                        allow_methods=["GET", "POST"], allow_headers=["*"])
     install_error_handlers(app)
-    for router in (status.router, predict.router, insights.router):
+    for router in (status.router, predict.router, insights.router, agent_router):
         app.include_router(router, prefix="/api")
     return app
