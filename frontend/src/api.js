@@ -32,6 +32,14 @@ async function request(path, options) {
   return body;
 }
 
+function post(path, body) {
+  return request(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
 export const api = {
   health: () => request("/health"),
   labels: () => request("/labels"),
@@ -44,6 +52,12 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ texto }),
     }),
+  // Agente de moderación (Router + Human in the loop)
+  agentStatus: () => request("/agent/estado"),
+  agentSend: (mensaje) => post("/agent/mensajes", { mensaje }),
+  agentDecide: (actionId, decision) => post(`/agent/acciones/${actionId}/decision`, decision),
+  agentActions: (state) => request(`/agent/acciones${state ? `?estado=${state}` : ""}`),
+  agentTraces: (limit = 20) => request(`/agent/trazas?limit=${limit}`),
   batch: (file) => {
     const form = new FormData();
     form.append("archivo", file);

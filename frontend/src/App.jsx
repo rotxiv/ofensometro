@@ -3,14 +3,18 @@ import { api } from "./api.js";
 import { AppContext } from "./context.js";
 import { useRequest } from "./hooks/useRequest.js";
 import Analyze from "./pages/Analyze.jsx";
+import Assistant from "./pages/Assistant.jsx";
 import Batch from "./pages/Batch.jsx";
 import Data from "./pages/Data.jsx";
 import History from "./pages/History.jsx";
 import Model from "./pages/Model.jsx";
+import Moderation from "./pages/Moderation.jsx";
 
 const PAGES = [
   { id: "analizar", label: "Analizar", Page: Analyze },
   { id: "archivo", label: "Archivo", Page: Batch },
+  { id: "asistente", label: "Asistente", Page: Assistant },
+  { id: "moderacion", label: "Moderación", Page: Moderation },
   { id: "modelo", label: "Modelo", Page: Model },
   { id: "datos", label: "Datos", Page: Data },
   { id: "historial", label: "Historial", Page: History },
@@ -61,10 +65,12 @@ export default function App() {
   const page = useCurrentPage();
   const health = useRequest(api.health);
   const labels = useRequest(api.labels);
+  // La conversación con el asistente se guarda aquí para no perderse al cambiar de pantalla.
+  const [chat, setChat] = useState([]);
   const { Page } = page;
 
   return (
-    <AppContext.Provider value={{ labels: labels.data ?? [] }}>
+    <AppContext.Provider value={{ labels: labels.data ?? [], chat, setChat }}>
       <header className="masthead">
         <div className="shell masthead-row">
           <a className="wordmark" href="#/analizar">Ofensómetro</a>

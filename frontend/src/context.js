@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 
 // Lo que casi todas las pantallas necesitan: las clases (nombre, descripción, si ofenden).
+// conversación con el asistente, que vive aquí para no perderse al cambiar de pantalla.
 export const AppContext = createContext({ labels: [] });
 
 export function useApp() {
